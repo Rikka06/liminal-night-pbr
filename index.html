@@ -1,0 +1,2533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>黄桶湾 · 诡夜梦核 | 3A PBR 实时重照展示</title>
+  <style>
+    :root {
+      --bg: #050608;
+      --panel: rgba(10, 12, 16, 0.72);
+      --panel-border: rgba(255, 255, 255, 0.11);
+      --panel-highlight: rgba(255, 255, 255, 0.06);
+      --crimson: #dc2626;
+      --crimson-glow: rgba(220, 38, 38, 0.45);
+      --jade: #5eead4;
+      --amber: #f59e0b;
+      --text: #e8eaed;
+      --muted: #8b949e;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* Main Stage */
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #0c1016 0%, #030406 100%);
+      overflow: hidden;
+    }
+
+    #gl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Diegetic DV / CCTV Overlay */
+    #dv-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.45s ease;
+    }
+
+    #dv-overlay.hidden {
+      opacity: 0;
+    }
+
+    .dv-corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: rgba(255, 255, 255, 0.28);
+      border-style: solid;
+    }
+    .dv-tl { top: 68px; left: 22px; border-width: 1.5px 0 0 1.5px; }
+    .dv-tr { top: 68px; right: 22px; border-width: 1.5px 1.5px 0 0; }
+    .dv-bl { bottom: 86px; left: 22px; border-width: 0 0 1.5px 1.5px; }
+    .dv-br { bottom: 86px; right: 22px; border-width: 0 1.5px 1.5px 0; }
+
+    .dv-rec {
+      position: absolute;
+      top: 78px;
+      left: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: rgba(255, 255, 255, 0.85);
+      text-shadow: 0 0 8px rgba(220, 38, 38, 0.65);
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+      animation: recBlink 1.2s steps(2, start) infinite;
+    }
+
+    @keyframes recBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.15; }
+    }
+
+    .dv-meta-right {
+      position: absolute;
+      top: 78px;
+      right: 36px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.6;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.68);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .dv-cam-tag {
+      position: absolute;
+      bottom: 98px;
+      left: 36px;
+      font-family: var(--font-serif);
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      color: rgba(255, 255, 255, 0.62);
+      text-shadow: 0 0 12px rgba(0, 0, 0, 0.95);
+    }
+
+    .dv-whisper {
+      position: absolute;
+      bottom: 98px;
+      right: 36px;
+      font-family: var(--font-serif);
+      font-size: 12.5px;
+      letter-spacing: 0.28em;
+      color: rgba(248, 113, 113, 0.82);
+      text-shadow: 0 0 14px rgba(220, 38, 38, 0.85), 0 0 28px rgba(153, 27, 27, 0.6);
+      opacity: 0.85;
+      transition: opacity 0.5s ease;
+    }
+
+    #paranormal-caption {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 14;
+      font-family: var(--font-serif);
+      font-size: clamp(20px, 5vw, 34px);
+      letter-spacing: 0.45em;
+      color: rgba(239, 68, 68, 0.92);
+      text-shadow: 0 0 18px rgba(185, 28, 28, 0.95), 0 0 42px rgba(0, 0, 0, 1);
+      opacity: 0;
+      transform: scale(1.06);
+      transition: opacity 0.14s ease, transform 0.25s ease;
+      text-align: center;
+      padding: 0 24px;
+    }
+    #paranormal-caption.flash {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .danger-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.42), rgba(69, 10, 10, 0.75));
+      border: 1px solid rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+      font-family: var(--font-serif);
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 18px rgba(185, 28, 28, 0.28);
+    }
+    .danger-btn:hover {
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.6), rgba(95, 12, 12, 0.85));
+      box-shadow: 0 0 24px rgba(220, 38, 38, 0.5);
+    }
+
+    /* Split Wipe Handle */
+    #split-divider {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.75);
+      box-shadow: 0 0 14px rgba(0, 0, 0, 0.9), 0 0 8px rgba(220, 38, 38, 0.6);
+      z-index: 15;
+      display: none;
+      pointer-events: none;
+    }
+
+    #split-divider.active {
+      display: block;
+    }
+
+    .split-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(12, 14, 18, 0.86);
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      cursor: ew-resize;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    .split-label {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(8, 10, 14, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      color: #f3f4f6;
+      backdrop-filter: blur(8px);
+    }
+    .split-label.left { right: 26px; }
+    .split-label.right { left: 26px; }
+
+    /* Top Minimal Header */
+    #top-bar {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .glass-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .brand-cn {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: #f8fafc;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: rgba(248, 113, 113, 0.85);
+      text-transform: uppercase;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: nowrap;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      font-size: 12px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      background: rgba(28, 32, 42, 0.85);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .icon-btn.active {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+      box-shadow: 0 0 16px rgba(220, 38, 38, 0.28);
+    }
+
+    .icon-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    /* Right Collapsible Inspector Drawer */
+    #inspector {
+      position: fixed;
+      top: 64px;
+      right: 16px;
+      bottom: 84px;
+      width: 300px;
+      max-width: calc(100vw - 32px);
+      z-index: 35;
+      background: rgba(9, 11, 15, 0.82);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(0);
+      opacity: 1;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    #inspector.collapsed {
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .inspector-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .inspector-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .inspector-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .inspector-body::-webkit-scrollbar {
+      width: 4px;
+    }
+    .inspector-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Preset Grid */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .preset-card {
+      padding: 9px 10px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #d1d5db;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .preset-card:hover {
+      background: rgba(255, 255, 255, 0.075);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .preset-card.active {
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.24), rgba(15, 23, 42, 0.65));
+      border-color: rgba(248, 113, 113, 0.6);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(220, 38, 38, 0.2);
+    }
+
+    .preset-name {
+      font-size: 12px;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .preset-desc {
+      font-size: 10px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .preset-card.active .preset-desc {
+      color: rgba(254, 202, 202, 0.8);
+    }
+
+    /* Sliders */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: #d1d5db;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--jade);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid var(--crimson);
+      box-shadow: 0 0 8px rgba(220, 38, 38, 0.65);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* Toggle switches */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 12px;
+      color: #d1d5db;
+    }
+
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s ease;
+    }
+
+    .switch.on {
+      background: rgba(220, 38, 38, 0.72);
+      border-color: rgba(248, 113, 113, 0.6);
+    }
+
+    .switch.on::after {
+      transform: translateX(16px);
+    }
+
+    /* Bottom G-Buffer Dock */
+    #bottom-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      max-width: calc(100vw - 24px);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    #bottom-dock::-webkit-scrollbar {
+      display: none;
+    }
+
+    .dock-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .dock-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .dock-btn.active {
+      background: rgba(220, 38, 38, 0.28);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(220, 38, 38, 0.25);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Loading Veil */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #040507;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+
+    #loader.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-title {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      letter-spacing: 0.35em;
+      color: #f1f5f9;
+    }
+
+    .loader-bar {
+      width: 220px;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    .loader-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #dc2626, #5eead4);
+      transition: width 0.2s ease;
+    }
+
+    .loader-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+    }
+
+    /* Hint Toast */
+    #hint-toast {
+      position: fixed;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(8, 10, 14, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.78);
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+      white-space: nowrap;
+    }
+
+    #hint-toast.fade {
+      opacity: 0;
+    }
+
+    /* Matrix Overlay (6-Pass G-Buffer Grid) */
+    #matrix-modal {
+      position: fixed;
+      inset: 60px 16px 76px 16px;
+      z-index: 40;
+      background: rgba(6, 8, 12, 0.92);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      backdrop-filter: blur(22px);
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #matrix-modal.open {
+      display: flex;
+    }
+
+    .matrix-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .matrix-item {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #000;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .matrix-item:hover {
+      border-color: rgba(248, 113, 113, 0.75);
+      transform: translateY(-1px);
+    }
+
+    .matrix-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .matrix-tag {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(5, 7, 10, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      color: #f8fafc;
+      letter-spacing: 0.06em;
+    }
+
+    @media (max-width: 768px) {
+      #top-bar {
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        right: 10px;
+        gap: 6px;
+      }
+      .glass-pill {
+        padding: 6px 11px;
+        gap: 6px;
+      }
+      .brand-cn { font-size: 13.5px; letter-spacing: 0.14em; }
+      .brand-sub { display: none; }
+      .top-actions { gap: 5px; }
+      .icon-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 11px;
+      }
+      .icon-btn span.btn-text { display: none; }
+      #btn-fit span.btn-text { display: inline; font-size: 11px; }
+
+      .dv-tl { top: calc(max(10px, env(safe-area-inset-top)) + 44px); left: 12px; width: 16px; height: 16px; }
+      .dv-tr { top: calc(max(10px, env(safe-area-inset-top)) + 44px); right: 12px; width: 16px; height: 16px; }
+      .dv-bl { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px); left: 12px; width: 16px; height: 16px; }
+      .dv-br { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px); right: 12px; width: 16px; height: 16px; }
+      .dv-rec { top: calc(max(10px, env(safe-area-inset-top)) + 50px); left: 20px; font-size: 10px; letter-spacing: 0.08em; }
+      .dv-meta-right { top: calc(max(10px, env(safe-area-inset-top)) + 68px); left: 20px; right: auto; text-align: left; font-size: 9.5px; opacity: 0.65; }
+      .dv-cam-tag { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); left: 22px; font-size: 11px; }
+      .dv-whisper { display: none; }
+
+      #bottom-dock {
+        bottom: max(10px, env(safe-area-inset-bottom));
+        max-width: calc(100vw - 16px);
+        padding: 4px;
+        gap: 3px;
+      }
+      .dock-btn { padding: 6px 10px; font-size: 11px; }
+
+      #hint-toast {
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 54px);
+        font-size: 10px;
+        padding: 5px 11px;
+        max-width: calc(100vw - 24px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Mobile Bottom Sheet Inspector */
+      #inspector {
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 54px);
+        width: auto;
+        max-width: none;
+        max-height: 54vh;
+        border-radius: 18px;
+        transform: translateY(0);
+      }
+      #inspector.collapsed {
+        transform: translateY(calc(100% + 70px));
+        opacity: 0;
+        pointer-events: none;
+      }
+      .matrix-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr); }
+      .sheet-handle { display: block; }
+      input[type="range"] { height: 6px; }
+      input[type="range"]::-webkit-slider-thumb { width: 20px; height: 20px; }
+      .split-knob { width: 46px; height: 46px; }
+    }
+
+    .sheet-handle {
+      display: none;
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      margin: 8px auto 2px;
+      flex-shrink: 0;
+    }
+
+    /* Clean cinema mode (double-tap on mobile) */
+    body.cinema-clean #top-bar,
+    body.cinema-clean #bottom-dock,
+    body.cinema-clean #inspector {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #gesture-pill {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.95);
+      z-index: 45;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(8, 10, 14, 0.82);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(12px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #gesture-pill.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Veil -->
+  <div id="loader">
+    <div class="loader-title">黄桶湾 · 诡夜梦核</div>
+    <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+    <div class="loader-sub" id="loader-status">INITIALIZING WEBGL2 DEFERRED PBR PIPELINE...</div>
+  </div>
+
+  <!-- WebGL2 Fullscreen Stage -->
+  <div id="stage">
+    <canvas id="gl-canvas"></canvas>
+  </div>
+
+  <!-- Paranormal Flash Whisper -->
+  <div id="paranormal-caption">不 要 回 头</div>
+
+  <!-- Diegetic DV / CCTV Overlay -->
+  <div id="dv-overlay">
+    <div class="dv-corner dv-tl"></div>
+    <div class="dv-corner dv-tr"></div>
+    <div class="dv-corner dv-bl"></div>
+    <div class="dv-corner dv-br"></div>
+    <div class="dv-rec">
+      <span class="rec-dot"></span>
+      <span>REC</span>
+      <span id="dv-clock">2002-07-14 02:44:19</span>
+    </div>
+    <div class="dv-meta-right">
+      <div>CAM-04 // 黄桶湾社区南巷</div>
+      <div>PBR-DEFERRED // <span id="fps-readout">60 FPS</span></div>
+    </div>
+    <div class="dv-cam-tag">「 夜深勿留 · 莫回头 」</div>
+    <div class="dv-whisper" id="dv-whisper">前方路灯故障，请勿直视镜片反光</div>
+  </div>
+
+  <!-- Split Wipe Divider -->
+  <div id="split-divider">
+    <div class="split-knob" id="split-knob" title="拖动对比原图与3A夜景重照">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:-8px">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </div>
+    <div class="split-label left">原图 (白天)</div>
+    <div class="split-label right">3A 诡夜重照</div>
+  </div>
+
+  <!-- Top Bar -->
+  <header id="top-bar">
+    <div class="glass-pill">
+      <div class="brand-title">
+        <span class="brand-cn">诡夜梦核</span>
+        <span class="brand-sub">WEBGL2 PBR RELIGHTING</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-fit" title="切换画面适配模式：完整画面(不裁剪) / 沉浸铺满(支持左右滑览)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M9 5v14M15 5v14"></path></svg>
+        <span class="btn-text" id="fit-label">完整画面</span>
+      </button>
+
+      <button class="icon-btn" id="btn-audio" title="开启/关闭中式恐怖梦核声场">
+        <svg id="icon-audio-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        <svg id="icon-audio-on" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+        <span class="btn-text" id="audio-label">开启声场</span>
+      </button>
+
+      <button class="icon-btn active" id="btn-dv" title="切换梦核 DV 监视器叠层 (H)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg>
+        <span class="btn-text">DV叠层</span>
+      </button>
+
+      <button class="icon-btn" id="btn-matrix" title="查看全部 6 张 PBR 原始通道">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        <span class="btn-text">六图总览</span>
+      </button>
+
+      <button class="icon-btn active" id="btn-inspector" title="展开/收起光照与后期调参面板">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+        <span class="btn-text">灯光调参</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Transient Gesture Feedback Pill -->
+  <div id="gesture-pill">手电聚光 42%</div>
+
+  <!-- Collapsible Inspector Drawer -->
+  <aside id="inspector">
+    <div class="sheet-handle" id="sheet-handle"></div>
+    <div class="inspector-header" id="inspector-header">
+      <div class="inspector-title">
+        <span style="width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444"></span>
+        <span>3A PBR 实时光影控制台</span>
+      </div>
+      <button class="icon-btn" id="btn-close-inspector" style="height:26px;padding:0 8px;font-size:11px;">收起</button>
+    </div>
+
+    <div class="inspector-body">
+      <!-- Presets -->
+      <div>
+        <div class="section-label"><span>氛围预设 // MOOD PRESETS</span></div>
+        <div class="preset-grid" id="preset-grid">
+          <button class="preset-card active" data-preset="crimsonLiminal">
+            <span class="preset-name">诡夜梦核</span>
+            <span class="preset-desc">青雾 · 幽红 · 故障路灯</span>
+          </button>
+          <button class="preset-card" data-preset="bloodLantern">
+            <span class="preset-name">纸人回魂</span>
+            <span class="preset-desc">朱砂灯笼 · 重度恐怖</span>
+          </button>
+          <button class="preset-card" data-preset="dreamcore2002">
+            <span class="preset-name">千禧梦核</span>
+            <span class="preset-desc">靛青浓雾 · 柔焦晕光</span>
+          </button>
+          <button class="preset-card" data-preset="midnightPatrol">
+            <span class="preset-name">午夜巡逻</span>
+            <span class="preset-desc">极暗强光 · 金属锐反</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lighting Sliders -->
+      <div>
+        <div class="section-label"><span>物理光源 // PBR LIGHTING</span></div>
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-top"><span>巡夜手电亮度 (跟随光标)</span><span class="slider-val" id="val-flash">1.85</span></div>
+            <input type="range" id="sl-flash" min="0" max="4" step="0.05" value="1.85" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>手电光束聚光角度</span><span class="slider-val" id="val-cone">0.42</span></div>
+            <input type="range" id="sl-cone" min="0.15" max="0.95" step="0.01" value="0.42" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>中式幽红氛围光 (巷尾)</span><span class="slider-val" id="val-crimson">1.35</span></div>
+            <input type="range" id="sl-crimson" min="0" max="3.5" step="0.05" value="1.35" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>高架路灯亮度 & 频闪</span><span class="slider-val" id="val-lamp">1.25</span></div>
+            <input type="range" id="sl-lamp" min="0" max="3.0" step="0.05" value="1.25" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>3D 投射阴影浓度与长度</span><span class="slider-val" id="val-shadow">1.00</span></div>
+            <input type="range" id="sl-shadow" min="0" max="1.5" step="0.05" value="1.00" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Atmosphere & Depth -->
+      <div>
+        <div class="section-label"><span>深度空间与梦核后期 // POST FX</span></div>
+        <div class="control-group">
+          <div class="slider-row">
+            <div class="slider-top"><span>深度体积雾浓度</span><span class="slider-val" id="val-fog">0.68</span></div>
+            <input type="range" id="sl-fog" min="0" max="1.2" step="0.02" value="0.68" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>2.5D 深度视差呼吸</span><span class="slider-val" id="val-parallax">0.55</span></div>
+            <input type="range" id="sl-parallax" min="0" max="1.5" step="0.05" value="0.55" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>梦核柔焦与色散</span><span class="slider-val" id="val-dream">0.52</span></div>
+            <input type="range" id="sl-dream" min="0" max="1.2" step="0.02" value="0.52" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>DV 噪点与故障撕裂</span><span class="slider-val" id="val-glitch">0.55</span></div>
+            <input type="range" id="sl-glitch" min="0" max="1.0" step="0.02" value="0.55" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-top"><span>中式恐怖烈度 (极暗/异象/血雾)</span><span class="slider-val" id="val-horror">0.88</span></div>
+            <input type="range" id="sl-horror" min="0" max="1.2" step="0.02" value="0.88" />
+          </div>
+          <button class="danger-btn" id="btn-anomaly">触发断电灵异异象</button>
+        </div>
+      </div>
+
+      <!-- Toggles -->
+      <div>
+        <div class="section-label"><span>高级渲染特性 // FEATURES</span></div>
+        <div class="toggle-row">
+          <span>深度光线步进阴影 (SSR Shadows)</span>
+          <div class="switch on" id="sw-shadows" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="toggle-row">
+          <span>路灯接触不良频闪</span>
+          <div class="switch on" id="sw-flicker" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="toggle-row">
+          <span>竖屏完整画面 (防裁剪黑边影院)</span>
+          <div class="switch on" id="sw-fit" role="switch" aria-checked="true"></div>
+        </div>
+        <div class="toggle-row">
+          <span>手机陀螺仪 2.5D 体感视差</span>
+          <div class="switch" id="sw-gyro" role="switch" aria-checked="false"></div>
+        </div>
+        <div class="toggle-row">
+          <span>点击画布锁定/释放手电</span>
+          <div class="switch" id="sw-lock" role="switch" aria-checked="false"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 6-Pass Matrix Overview Modal -->
+  <div id="matrix-modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div style="font-family:var(--font-serif);font-size:15px;letter-spacing:0.15em;">G-Buffer 六通道材质贴图总览（点击任意通道进入全屏检视）</div>
+      <button class="icon-btn" id="btn-close-matrix">关闭</button>
+    </div>
+    <div class="matrix-grid">
+      <div class="matrix-item" data-jump="7"><img data-tex="original" alt="原图" /><span class="matrix-tag">原图 // Original</span></div>
+      <div class="matrix-item" data-jump="2"><img data-tex="albedo" alt="固有色图" /><span class="matrix-tag">固有色 // Albedo</span></div>
+      <div class="matrix-item" data-jump="3"><img data-tex="normal" alt="法线图" /><span class="matrix-tag">法线 // Normal</span></div>
+      <div class="matrix-item" data-jump="4"><img data-tex="depth" alt="深度图" /><span class="matrix-tag">深度 // Depth</span></div>
+      <div class="matrix-item" data-jump="5"><img data-tex="roughness" alt="粗糙度图" /><span class="matrix-tag">粗糙度 // Roughness</span></div>
+      <div class="matrix-item" data-jump="6"><img data-tex="metallic" alt="金属度图" /><span class="matrix-tag">金属度 // Metallic</span></div>
+    </div>
+  </div>
+
+  <!-- Subtle Hint -->
+  <div id="hint-toast">移动鼠标控制巡夜手电照射方向 · 滚轮调节光束范围 · 按 H 隐藏界面</div>
+
+  <!-- Bottom G-Buffer Dock -->
+  <nav id="bottom-dock" aria-label="渲染通道切换">
+    <button class="dock-btn active" data-mode="0">3A 诡夜终渲染</button>
+    <button class="dock-btn" data-mode="1">原图分屏对比</button>
+    <div class="dock-sep"></div>
+    <button class="dock-btn" data-mode="2">固有色</button>
+    <button class="dock-btn" data-mode="3">法线</button>
+    <button class="dock-btn" data-mode="4">深度</button>
+    <button class="dock-btn" data-mode="5">粗糙度</button>
+    <button class="dock-btn" data-mode="6">金属度</button>
+    <button class="dock-btn" data-mode="7">原图</button>
+  </nav>
+
+      <script src="./maps/albedo.js"></script>
+    <script src="./maps/normal.js"></script>
+    <script src="./maps/depth.js"></script>
+    <script src="./maps/roughness.js"></script>
+    <script src="./maps/metallic.js"></script>
+    <script src="./maps/original.js"></script>
+    <script>
+    (() => {
+      // ============================================================
+      // 1. TEXTURE SOURCES (Inlined as Base64 Data URIs at build time)
+      // ============================================================
+      const TEXTURE_URLS = window.__TEXTURE_URLS || {};
+
+      // ============================================================
+      // 2. PRESETS & APPLICATION STATE
+      // ============================================================
+      const PRESETS = {
+        crimsonLiminal: {
+          flashIntensity: 2.15,
+          flashCone: 0.30,
+          flashColor: [0.88, 0.95, 0.92],
+          crimsonIntensity: 1.85,
+          crimsonColor: [0.98, 0.05, 0.08],
+          lampIntensity: 1.15,
+          lampColor: [0.42, 0.92, 0.68],
+          ambientColor: [0.007, 0.014, 0.015],
+          fogDensity: 0.78,
+          fogColor: [0.018, 0.036, 0.038],
+          skyColorTop: [0.004, 0.006, 0.010],
+          skyColorHorizon: [0.055, 0.014, 0.022],
+          parallax: 0.62,
+          dream: 0.58,
+          glitch: 0.55,
+          horror: 0.88,
+          flicker: true,
+          shadows: true,
+          whisper: "前方路灯故障 · 切勿直视二楼铁窗"
+        },
+        bloodLantern: {
+          flashIntensity: 1.55,
+          flashCone: 0.26,
+          flashColor: [1.0, 0.82, 0.62],
+          crimsonIntensity: 2.95,
+          crimsonColor: [1.0, 0.03, 0.05],
+          lampIntensity: 0.72,
+          lampColor: [0.95, 0.14, 0.10],
+          ambientColor: [0.014, 0.003, 0.004],
+          fogDensity: 0.90,
+          fogColor: [0.065, 0.008, 0.010],
+          skyColorTop: [0.012, 0.002, 0.003],
+          skyColorHorizon: [0.11, 0.010, 0.014],
+          parallax: 0.72,
+          dream: 0.48,
+          glitch: 0.72,
+          horror: 1.12,
+          flicker: true,
+          shadows: true,
+          whisper: "子时已过 · 纸人借道 · 莫回头"
+        },
+        dreamcore2002: {
+          flashIntensity: 1.30,
+          flashCone: 0.44,
+          flashColor: [0.86, 0.95, 1.0],
+          crimsonIntensity: 0.95,
+          crimsonColor: [0.85, 0.18, 0.42],
+          lampIntensity: 1.65,
+          lampColor: [0.98, 0.78, 0.42],
+          ambientColor: [0.022, 0.034, 0.048],
+          fogDensity: 0.96,
+          fogColor: [0.048, 0.082, 0.098],
+          skyColorTop: [0.015, 0.026, 0.055],
+          skyColorHorizon: [0.095, 0.095, 0.135],
+          parallax: 0.85,
+          dream: 1.05,
+          glitch: 0.36,
+          horror: 0.62,
+          flicker: true,
+          shadows: true,
+          whisper: "你曾死在2002年的这个夏夜"
+        },
+        midnightPatrol: {
+          flashIntensity: 3.35,
+          flashCone: 0.24,
+          flashColor: [0.94, 0.98, 1.0],
+          crimsonIntensity: 0.65,
+          crimsonColor: [0.95, 0.08, 0.10],
+          lampIntensity: 0.35,
+          lampColor: [0.35, 0.68, 0.85],
+          ambientColor: [0.004, 0.006, 0.009],
+          fogDensity: 0.62,
+          fogColor: [0.009, 0.015, 0.022],
+          skyColorTop: [0.002, 0.004, 0.008],
+          skyColorHorizon: [0.016, 0.024, 0.036],
+          parallax: 0.50,
+          dream: 0.28,
+          glitch: 0.42,
+          horror: 0.92,
+          flicker: true,
+          shadows: true,
+          whisper: "治安记录仪 · 检测到异常热源"
+        }
+      };
+
+      const state = {
+        mode: 0, // 0=PBR, 1=Split, 2=Albedo, 3=Normal, 4=Depth, 5=Roughness, 6=Metallic, 7=Original
+        preset: "crimsonLiminal",
+        ...JSON.parse(JSON.stringify(PRESETS.crimsonLiminal)),
+        splitX: 0.5,
+        mouseX: 0.34,
+        mouseY: 0.48,
+        targetMouseX: 0.34,
+        targetMouseY: 0.48,
+        lightLocked: false,
+        dvVisible: true,
+        audioOn: false,
+        fitContain: window.innerHeight > window.innerWidth,
+        panX: 0.0,
+        targetPanX: 0.0,
+        manualFit: false,
+        gyroOn: false,
+        gyroX: 0.0,
+        gyroY: 0.0,
+        anomalyPulse: 0.0,
+        shadowStrength: 1.0
+      };
+
+      // ============================================================
+      // 3. WEBGL2 SHADERS (Deferred Cook-Torrance PBR + POM + Raymarched Shadows + Horror/Dreamcore Post)
+      // ============================================================
+      const VERT_SRC = `#version 300 es
+      precision highp float;
+      const vec2 POS[3] = vec2[](
+        vec2(-1.0, -1.0),
+        vec2( 3.0, -1.0),
+        vec2(-1.0,  3.0)
+      );
+      out vec2 vUv;
+      void main() {
+        vec2 p = POS[gl_VertexID];
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }`;
+
+      const FRAG_SRC = `#version 300 es
+      precision highp float;
+
+      in vec2 vUv;
+      out vec4 outColor;
+
+      uniform sampler2D uAlbedo;
+      uniform sampler2D uNormal;
+      uniform sampler2D uDepth;
+      uniform sampler2D uRoughness;
+      uniform sampler2D uMetallic;
+      uniform sampler2D uOriginal;
+
+      uniform vec2  uResolution;
+      uniform vec2  uMouse;
+      uniform float uTime;
+      uniform int   uMode;
+      uniform float uSplitX;
+
+      uniform float uFlashIntensity;
+      uniform float uFlashCone;
+      uniform vec3  uFlashColor;
+
+      uniform float uCrimsonIntensity;
+      uniform vec3  uCrimsonColor;
+
+      uniform float uLampIntensity;
+      uniform vec3  uLampColor;
+
+      uniform vec3  uAmbientColor;
+      uniform float uFogDensity;
+      uniform vec3  uFogColor;
+      uniform vec3  uSkyTop;
+      uniform vec3  uSkyHorizon;
+
+      uniform float uParallax;
+      uniform float uDream;
+      uniform float uGlitch;
+      uniform float uFlickerOn;
+      uniform float uShadowsOn;
+      uniform float uFitContain;
+      uniform float uPanX;
+      uniform float uHorror;
+      uniform float uAnomaly;
+      uniform float uShadowStrength;
+
+      const float PI = 3.14159265359;
+      const float IMG_ASPECT = 16.0 / 9.0;
+      const vec2  TEXEL = vec2(1.0 / 1280.0, 1.0 / 720.0);
+
+      float hash12(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float noise2D(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
+          mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2D(p);
+          p = p * 2.03 + vec2(17.1, 31.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      // Smart Aspect-Ratio UV mapping
+      vec2 getMappedUv(vec2 screenUv, out float inBounds) {
+        float viewAspect = uResolution.x / uResolution.y;
+        vec2 uv = screenUv;
+        uv.y = 1.0 - uv.y;
+        inBounds = 1.0;
+
+        if (uFitContain > 0.5) {
+          if (viewAspect < IMG_ASPECT) {
+            float scale = IMG_ASPECT / viewAspect;
+            uv.y = (uv.y - 0.5) * scale + 0.5;
+          } else {
+            float scale = viewAspect / IMG_ASPECT;
+            uv.x = (uv.x - 0.5) * scale + 0.5;
+          }
+          if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            inBounds = 0.0;
+          }
+        } else {
+          if (viewAspect > IMG_ASPECT) {
+            float scale = IMG_ASPECT / viewAspect;
+            uv.y = (uv.y - 0.5) * scale + 0.5;
+          } else {
+            float scale = viewAspect / IMG_ASPECT;
+            float maxShift = (1.0 - scale) * 0.5;
+            uv.x = (uv.x - 0.5) * scale + 0.5 + clamp(uPanX, -1.0, 1.0) * maxShift;
+          }
+        }
+        return uv;
+      }
+
+      // 2.5D Depth Parallax Occlusion Mapping (6-step for crisp layer separation)
+      vec2 computeParallaxUv(vec2 uv, vec2 camOffset) {
+        if (uParallax < 0.001) return uv;
+        vec2 maxShift = camOffset * 0.028 * uParallax;
+        vec2 pUv = uv;
+        for (int i = 0; i < 6; i++) {
+          float curD = texture(uDepth, clamp(pUv, 0.002, 0.998)).r;
+          pUv = uv - maxShift * (curD - 0.42);
+        }
+        pUv = (pUv - 0.5) * (1.0 - 0.032 * uParallax) + 0.5;
+        return clamp(pUv, 0.001, 0.999);
+      }
+
+      // True Perspective 3D World Position Reconstruction from UV + Depth
+      vec3 reconstructPos(vec2 uv, float depth) {
+        float dist = mix(6.8, 0.85, pow(clamp(depth, 0.0, 1.0), 0.72));
+        vec2 ndc = (uv - 0.5) * vec2(IMG_ASPECT, -1.0) * 1.12;
+        return vec3(ndc * dist, -dist);
+      }
+
+      // Screen-Space Ambient Occlusion (SSAO) directly from Depth Map for true 3D volume & crevices
+      float computeDepthAO(vec2 uv, float centerDepth) {
+        float occ = 0.0;
+        const vec2 OFF[8] = vec2[](
+          vec2( 1.0,  0.0), vec2(-1.0,  0.0), vec2( 0.0,  1.0), vec2( 0.0, -1.0),
+          vec2( 0.7,  0.7), vec2(-0.7,  0.7), vec2( 0.7, -0.7), vec2(-0.7, -0.7)
+        );
+        float radius = mix(0.008, 0.018, centerDepth);
+        for (int i = 0; i < 8; i++) {
+          float d = texture(uDepth, clamp(uv + OFF[i] * radius, 0.002, 0.998)).r;
+          float diff = d - centerDepth;
+          occ += smoothstep(0.006, 0.055, diff) * (1.0 - smoothstep(0.09, 0.22, diff));
+        }
+        return clamp(1.0 - (occ / 8.0) * (1.35 + 0.45 * uShadowStrength), 0.16, 1.0);
+      }
+
+      // High-frequency micro-normal detail derived from Original photo luminance
+      vec3 computeMicroNormal(vec2 uv, vec3 baseN) {
+        float hL = dot(texture(uOriginal, clamp(uv - vec2(TEXEL.x, 0.0), 0.0, 1.0)).rgb, vec3(0.3, 0.59, 0.11));
+        float hR = dot(texture(uOriginal, clamp(uv + vec2(TEXEL.x, 0.0), 0.0, 1.0)).rgb, vec3(0.3, 0.59, 0.11));
+        float hU = dot(texture(uOriginal, clamp(uv - vec2(0.0, TEXEL.y), 0.0, 1.0)).rgb, vec3(0.3, 0.59, 0.11));
+        float hD = dot(texture(uOriginal, clamp(uv + vec2(0.0, TEXEL.y), 0.0, 1.0)).rgb, vec3(0.3, 0.59, 0.11));
+        vec3 bump = vec3((hL - hR) * 1.65, (hD - hU) * 1.65, 0.0);
+        return normalize(baseN + bump * 0.42);
+      }
+
+      // Cook-Torrance GGX PBR BRDF
+      float DistributionGGX(vec3 N, vec3 H, float roughness) {
+        float a = roughness * roughness;
+        float a2 = a * a;
+        float NdotH = max(dot(N, H), 0.0);
+        float denom = (NdotH * NdotH * (a2 - 1.0) + 1.0);
+        return a2 / max(PI * denom * denom, 0.0001);
+      }
+
+      float GeometrySchlickGGX(float NdotV, float roughness) {
+        float r = roughness + 1.0;
+        float k = (r * r) / 8.0;
+        return NdotV / max(NdotV * (1.0 - k) + k, 0.0001);
+      }
+
+      float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness) {
+        return GeometrySchlickGGX(max(dot(N, V), 0.0), roughness) *
+               GeometrySchlickGGX(max(dot(N, L), 0.0), roughness);
+      }
+
+      vec3 FresnelSchlick(float cosTheta, vec3 F0) {
+        return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+      }
+
+      vec3 evalPBR(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float metallic, float roughness) {
+        vec3 H = normalize(V + L);
+        vec3 F0 = mix(vec3(0.04), albedo, metallic);
+        float NDF = DistributionGGX(N, H, roughness);
+        float G   = GeometrySmith(N, V, L, roughness);
+        vec3  F   = FresnelSchlick(max(dot(H, V), 0.0), F0);
+
+        vec3 specular = (NDF * G * F) / (4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0008);
+        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+        float NdotL = max(dot(N, L), 0.0);
+        return (kD * albedo / PI + specular) * radiance * NdotL;
+      }
+
+      // Interleaved Gradient Noise (eliminates raymarch banding completely)
+      float ign(vec2 p) {
+        return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+      }
+
+      // 32-Step PCSS-Style 3D Depth Raymarched Cast Shadows (sharp near contact, soft distant penumbra)
+      float computeCastShadow(vec2 uv, float depth, vec2 lightUv, float lightDepth, float reach) {
+        if (uShadowsOn < 0.5 || uShadowStrength < 0.01) return 1.0;
+        const int STEPS = 32;
+        vec2 dir = lightUv - uv;
+        float dist = length(dir);
+        if (dist < 0.003) return 1.0;
+
+        float maxLen = min(dist, reach * (0.65 + 0.45 * uShadowStrength));
+        float ratio = maxLen / dist;
+        vec2 stepUv = (dir / dist) * (maxLen / float(STEPS));
+        float stepZ = ((lightDepth - depth) * ratio) / float(STEPS);
+
+        float jitter = ign(gl_FragCoord.xy);
+        float maxOcc = 0.0;
+        float closestHit = 1.0;
+
+        for (int i = 1; i <= STEPS; i++) {
+          float t = (float(i) - jitter * 0.85) / float(STEPS);
+          vec2 sUv = uv + stepUv * (float(i) - jitter * 0.85);
+          if (sUv.x < 0.002 || sUv.x > 0.998 || sUv.y < 0.002 || sUv.y > 0.998) break;
+          float rayD = depth + stepZ * (float(i) - jitter * 0.85);
+          float mapD = texture(uDepth, sUv).r;
+          // Higher depth = closer to camera = blocks light behind it
+          float delta = mapD - rayD;
+          // Adaptive bias avoids self-shadow acne while catching crisp edges (cones, poles, person)
+          float bias = mix(0.011, 0.022, t);
+          if (delta > bias && delta < 0.72) {
+            // Distance-dependent penumbra: sharp near occluder, softly expanding further away
+            float hardness = smoothstep(bias, bias + mix(0.024, 0.095, t), delta);
+            float distFade = 1.0 - smoothstep(0.75, 1.0, t);
+            float occ = hardness * distFade;
+            if (occ > maxOcc) {
+              maxOcc = occ;
+              closestHit = min(closestHit, t);
+            }
+          }
+        }
+
+        // Extra crisp umbra near contact points, deep pitch-black horror shadow core
+        float umbra = clamp(maxOcc * (0.92 + 0.35 * uShadowStrength), 0.0, 0.985);
+        return mix(1.0, 0.015, umbra);
+      }
+
+      // Streetlamp horror flicker + blackout surges
+      float streetlampFlicker(float t) {
+        if (uFlickerOn < 0.5) return 1.0;
+        float n1 = sin(t * 29.0) * sin(t * 11.3) * sin(t * 53.7);
+        float burst = smoothstep(0.72, 0.92, sin(t * 1.35 + sin(t * 0.53) * 2.8));
+        float blackout = smoothstep(0.935, 0.985, sin(t * 0.42 + cos(t * 0.19) * 1.8));
+        float drop = burst * smoothstep(-0.2, 0.45, n1);
+        float micro = 0.93 + 0.07 * sin(t * 62.0);
+        return clamp(micro - drop * 0.85 - blackout * 0.94 * uHorror - uAnomaly * 0.95, 0.02, 1.05);
+      }
+
+      vec3 acesToneMap(vec3 x) {
+        const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      }
+
+      void main() {
+        float inBounds = 1.0;
+        vec2 baseUv = getMappedUv(vUv, inBounds);
+
+        // Clean pure obsidian cinema letterbox bars (zero stretched edge artifacts)
+        if (inBounds < 0.5) {
+          float distEdge = max(max(-baseUv.y, baseUv.y - 1.0), max(-baseUv.x, baseUv.x - 1.0));
+          vec3 barCol = vec3(0.012, 0.014, 0.018);
+          float hairline = exp(-distEdge * 420.0) * 0.11;
+          barCol += vec3(0.55, 0.62, 0.68) * hairline;
+          outColor = vec4(barCol, 1.0);
+          return;
+        }
+
+        // Subtle DV horizontal glitch tear
+        vec2 glitchUv = baseUv;
+        float glitchLine = 0.0;
+        if (uGlitch > 0.01 && (uMode == 0 || (uMode == 1 && vUv.x >= uSplitX))) {
+          float tBucket = floor(uTime * 10.0);
+          float trigger = step(1.0 - uGlitch * 0.18, hash12(vec2(tBucket, 3.17)));
+          float bandY = hash12(vec2(tBucket, 9.41));
+          float bandH = 0.010 + 0.028 * hash12(vec2(tBucket, 5.13));
+          if (trigger > 0.5 && abs(baseUv.y - bandY) < bandH) {
+            glitchUv.x += (hash12(vec2(floor(baseUv.y * 180.0), tBucket)) - 0.5) * 0.024 * uGlitch;
+            glitchLine = 1.0;
+          }
+        }
+
+        // Camera breathing + cursor/gyro parallax
+        vec2 breath = vec2(sin(uTime * 0.55) * 0.14, cos(uTime * 0.41) * 0.11);
+        vec2 camOffset = (uMouse - 0.5) * 1.15 + breath;
+        vec2 uv = (uMode == 0 || (uMode == 1 && vUv.x >= uSplitX))
+          ? computeParallaxUv(glitchUv, camOffset)
+          : baseUv;
+
+        // Direct G-Buffer inspection modes
+        if (uMode == 2) { outColor = vec4(texture(uAlbedo, baseUv).rgb, 1.0); return; }
+        if (uMode == 3) { outColor = vec4(texture(uNormal, baseUv).rgb, 1.0); return; }
+        if (uMode == 4) {
+          float d = texture(uDepth, baseUv).r;
+          outColor = vec4(mix(vec3(0.02, 0.05, 0.10), vec3(0.96, 0.98, 1.0), d), 1.0);
+          return;
+        }
+        if (uMode == 5) { outColor = vec4(texture(uRoughness, baseUv).rgb, 1.0); return; }
+        if (uMode == 6) {
+          float m = texture(uMetallic, baseUv).r;
+          outColor = vec4(mix(vec3(0.02, 0.02, 0.03), vec3(0.55, 0.95, 0.9), m), 1.0);
+          return;
+        }
+        if (uMode == 7 || (uMode == 1 && vUv.x < uSplitX)) {
+          outColor = vec4(texture(uOriginal, baseUv).rgb, 1.0);
+          return;
+        }
+
+        // ============================================================
+        // AAA DEFERRED PBR RELIGHTING ENGINE
+        // ============================================================
+        float depth = texture(uDepth, uv).r;
+        float isSky = smoothstep(0.055, 0.012, depth);
+
+        // Flashlight target & dynamic camera Focus Depth (for cinematic 3D Depth-of-Field!)
+        float _fb;
+        vec2 flashUv = clamp(getMappedUv(vec2(uMouse.x, 1.0 - uMouse.y), _fb), 0.005, 0.995);
+        float focusDepth = texture(uDepth, flashUv).r;
+
+        // Subtle Depth-of-Field blur on out-of-focus planes
+        float coc = clamp(abs(depth - focusDepth) * 1.45 - 0.14, 0.0, 1.0) * (1.0 - isSky);
+        vec3 origSample = texture(uOriginal, uv).rgb;
+        vec3 albedoSample = texture(uAlbedo, uv).rgb;
+        if (coc > 0.04) {
+          float r = coc * 2.6;
+          origSample = (
+            origSample * 2.0 +
+            texture(uOriginal, clamp(uv + vec2( r,  0.0) * TEXEL, 0.0, 1.0)).rgb +
+            texture(uOriginal, clamp(uv + vec2(-r,  0.0) * TEXEL, 0.0, 1.0)).rgb +
+            texture(uOriginal, clamp(uv + vec2( 0.0,  r) * TEXEL, 0.0, 1.0)).rgb +
+            texture(uOriginal, clamp(uv + vec2( 0.0, -r) * TEXEL, 0.0, 1.0)).rgb
+          ) / 6.0;
+        }
+
+        // Photorealistic De-lit Albedo: preserve rich real-world detail from Original while keeping Albedo chroma balance
+        vec3 rawCol = mix(albedoSample, origSample, 0.62);
+        float rawLuma = dot(rawCol, vec3(0.299, 0.587, 0.114));
+        float redMask = clamp((rawCol.r - max(rawCol.g, rawCol.b)) * 2.4, 0.0, 1.0);
+        vec3 sicklyCol = mix(vec3(rawLuma) * vec3(0.80, 0.88, 0.86), rawCol, mix(0.55, 0.96, redMask));
+        vec3 albedo = pow(mix(rawCol, sicklyCol, clamp(uHorror * 0.75, 0.0, 1.0)), vec3(2.2));
+
+        // CORRECTED Normal Map Decoding (R=+left -> negate X!) + Micro-Bump Relief
+        vec3 normalTex = texture(uNormal, uv).rgb;
+        vec3 baseN = vec3(
+          -(normalTex.r * 2.0 - 1.0),
+           (normalTex.g * 2.0 - 1.0),
+           max(normalTex.b * 2.0 - 1.0, 0.14)
+        );
+        baseN = normalize(baseN);
+        vec3 N = computeMicroNormal(uv, baseN);
+
+        // Damp-night PBR Roughness remap (gives crisp wet-night speculars on ground, metal, billboard)
+        float rawRough = texture(uRoughness, uv).r;
+        float metallic = clamp(texture(uMetallic, uv).r, 0.0, 1.0);
+        float isGround = smoothstep(0.62, 0.88, baseN.y);
+        float roughness = clamp(pow(rawRough, 1.38) * mix(0.88, 0.46, isGround) * mix(1.0, 0.45, metallic), 0.07, 0.94);
+
+        // True 3D World Position & Depth SSAO
+        vec3 P = reconstructPos(uv, depth);
+        vec3 camPos = vec3(camOffset * 0.18, 0.25);
+        vec3 V = normalize(camPos - P);
+        float ao = computeDepthAO(uv, depth);
+
+        // --- 1. Deep Ambient + Wet Environment Reflection ---
+        float hemi = N.y * 0.5 + 0.5;
+        vec3 ambient = mix(uAmbientColor * 0.45, uAmbientColor * 1.4, hemi) * albedo * (1.0 - metallic * 0.75) * ao;
+        vec3 R = reflect(-V, N);
+        float envSpec = pow(max(R.y * 0.5 + 0.5, 0.0), mix(36.0, 3.0, roughness));
+        vec3 F0 = mix(vec3(0.04), albedo, metallic);
+        ambient += F0 * (uSkyHorizon * 0.35 + uFogColor * 0.55) * envSpec * (1.0 - roughness * 0.8) * ao;
+
+        vec3 Lo = vec3(0.0);
+
+        // --- 2. Handheld 3D Tactical Flashlight (True 3D Perspective Attenuation & Volumetric Cone) ---
+        vec3 flashTargetPos = reconstructPos(flashUv, max(focusDepth, 0.12));
+        vec3 flashOrigin = vec3(camOffset.x * 0.32 + 0.08, camOffset.y * 0.22 - 0.18, 0.15);
+        vec3 flashDir = normalize(flashTargetPos - flashOrigin);
+
+        vec3 toFlash = flashOrigin - P;
+        float distFlash = length(toFlash);
+        vec3 L_flash = toFlash / max(distFlash, 0.001);
+
+        float cosAng = dot(-L_flash, flashDir);
+        float innerCut = cos(uFlashCone * 0.44);
+        float outerCut = cos(uFlashCone * 1.02);
+        float spot = smoothstep(outerCut, innerCut, cosAng);
+        float hotCore = smoothstep(cos(uFlashCone * 0.48), cos(uFlashCone * 0.16), cosAng) * 0.65;
+        float attenFlash = 1.0 / (0.45 + 0.14 * distFlash + 0.095 * distFlash * distFlash);
+
+        float flashFlick = 1.0 - (uFlickerOn * 0.05 * step(0.975, hash12(vec2(floor(uTime * 18.0), 1.7))));
+        vec3 flashRad = uFlashColor * uFlashIntensity * 5.2 * (spot + hotCore * spot) * attenFlash * flashFlick;
+
+        // Off-axis handheld light origin casts long dramatic 3D shadows radiating away from the beam!
+        vec2 flashCastOrigin = clamp(flashUv + (flashUv - vec2(0.5, 0.5)) * 0.22 + vec2(0.06, -0.05), 0.02, 0.98);
+        float flashShadow = computeCastShadow(uv, depth, flashCastOrigin, 1.02, 0.62);
+        Lo += evalPBR(N, V, L_flash, flashRad, albedo, metallic, roughness) * flashShadow;
+
+        // --- 3. Overhead Flickering Streetlamp (True 3D Position at UV 0.656, 0.108, mid-far depth) ---
+        vec2 lampUv = vec2(0.656, 0.108);
+        float lampFlick = streetlampFlicker(uTime);
+        vec3 lampPos = reconstructPos(lampUv, 0.34) + vec3(0.0, 0.35, 0.25);
+        vec3 toLamp = lampPos - P;
+        float distLamp = length(toLamp);
+        vec3 L_lamp = toLamp / max(distLamp, 0.001);
+        float lampDown = smoothstep(-0.25, 0.55, dot(-L_lamp, normalize(vec3(-0.05, -0.96, 0.20))));
+        float attenLamp = 1.0 / (0.6 + 0.18 * distLamp + 0.16 * distLamp * distLamp);
+        vec3 lampRad = uLampColor * uLampIntensity * 5.0 * attenLamp * lampDown * lampFlick;
+        float lampShadow = computeCastShadow(uv, depth, lampUv, 0.54, 0.68);
+        Lo += evalPBR(N, V, L_lamp, lampRad, albedo, metallic, roughness) * mix(0.06, 1.0, lampShadow);
+
+        // --- 4. Chinese Folklore Crimson Alley Glow (Deep Mid-Ground behind person) ---
+        float sway = sin(uTime * 1.15) * 0.015;
+        vec2 redUv = vec2(0.25 + sway, 0.42);
+        vec3 redPos = reconstructPos(redUv, 0.32);
+        vec3 toRed = redPos - P;
+        float distRed = length(toRed);
+        vec3 L_red = toRed / max(distRed, 0.001);
+        float redPulse = 0.85 + 0.15 * sin(uTime * 2.1 + sin(uTime * 0.7));
+        float attenRed = 1.0 / (0.55 + 0.22 * distRed + 0.22 * distRed * distRed);
+        vec3 redRad = uCrimsonColor * uCrimsonIntensity * 4.5 * attenRed * redPulse;
+        float redShadow = computeCastShadow(uv, depth, redUv, 0.44, 0.55);
+        Lo += evalPBR(N, V, L_red, redRad, albedo, metallic, roughness) * mix(0.08, 1.0, redShadow);
+
+        // Haunted Window Red Spill (behind upper-left security bars, far building plane)
+        vec2 winUv = vec2(0.47, 0.145);
+        vec3 winPos = reconstructPos(winUv, 0.24);
+        vec3 toWin = winPos - P;
+        float distWin = length(toWin);
+        float winPulse = (0.55 + 0.45 * sin(uTime * 1.7 + sin(uTime * 3.9))) * (1.0 + uAnomaly * 2.0);
+        float attenWin = 1.0 / (0.6 + 0.45 * distWin + 0.65 * distWin * distWin);
+        Lo += evalPBR(N, V, toWin / max(distWin, 0.001), vec3(1.0, 0.04, 0.04) * 3.2 * uHorror * winPulse * attenWin, albedo, metallic, roughness);
+
+        // Subtle Physical Backlight Rim Separation on Foreground Person & Tree (NO fake glowing glasses!)
+        float fresnelRim = pow(1.0 - max(dot(N, V), 0.0), 4.2);
+        float fgRimMask = smoothstep(0.55, 0.85, depth);
+        Lo += (uCrimsonColor * 0.32 * uCrimsonIntensity + uLampColor * 0.18 * uLampIntensity * lampFlick) * fresnelRim * fgRimMask * (1.0 - metallic * 0.5) * 0.48;
+
+        vec3 color = ambient + Lo * mix(0.65, 1.0, ao);
+
+        // --- 5. Procedural Haunted Night Sky ---
+        if (isSky > 0.001) {
+          float skyGrad = clamp(1.0 - uv.y * 1.5, 0.0, 1.0);
+          vec3 skyCol = mix(uSkyHorizon, uSkyTop, pow(skyGrad, 1.25));
+          float cld = fbm(vec2(uv.x * 4.2 + uTime * 0.015, uv.y * 5.8));
+          skyCol += mix(uFogColor, uCrimsonColor * 0.16, 0.22) * smoothstep(0.45, 0.88, cld) * 0.35;
+          vec2 moonPos = vec2(0.71, 0.14);
+          float moonDist = length((uv - moonPos) * vec2(IMG_ASPECT, 1.0));
+          float moonHalo = exp(-moonDist * 6.5) * 0.22 + exp(-moonDist * 28.0) * 0.45;
+          skyCol += mix(vec3(0.68, 0.82, 0.88), uCrimsonColor, 0.25) * moonHalo;
+          color = mix(color, skyCol, isSky);
+        }
+
+        // --- 6. True 3D Depth-Layered Volumetric Mist ---
+        float linearDist = clamp(1.0 - depth, 0.0, 1.0);
+        float fogRamp = smoothstep(0.16, 0.92, linearDist);
+        float mistNoise = fbm(vec2(uv.x * 2.8 - uTime * 0.025, uv.y * 2.2 + uTime * 0.01));
+        float fogAmt = clamp((1.0 - exp(-pow(fogRamp * (0.9 + uFogDensity * 1.45), 1.9))) * (0.76 + 0.34 * mistNoise) * uFogDensity, 0.0, 0.88);
+        float lampScatter = exp(-length((uv - lampUv) * vec2(IMG_ASPECT, 1.0)) * 5.5) * lampFlick * uLampIntensity * 0.22;
+        float redScatter = exp(-length((uv - redUv) * vec2(IMG_ASPECT, 1.0)) * 4.5) * uCrimsonIntensity * 0.18;
+        vec3 litFog = uFogColor + uLampColor * lampScatter + uCrimsonColor * redScatter;
+        color = mix(color, litFog, fogAmt * (1.0 - isSky * 0.6));
+
+        // --- 7. Crisp Volumetric Streetlamp Bulb & Downward Fog Cone ---
+        vec2 dLamp = (uv - lampUv) * vec2(IMG_ASPECT, 1.0);
+        float lampBulb = exp(-length(dLamp) * 48.0) * 1.65 + exp(-length(dLamp) * 14.0) * 0.16;
+        float coneY = max(uv.y - lampUv.y, 0.0);
+        float coneSpread = 0.02 + coneY * 0.42;
+        float coneBeam = exp(-pow((uv.x - lampUv.x) / coneSpread, 2.0)) * exp(-coneY * 3.6) * step(lampUv.y, uv.y);
+        float behindFg = smoothstep(0.62, 0.36, depth);
+        color += uLampColor * (lampBulb + coneBeam * 0.14 * uFogDensity) * uLampIntensity * lampFlick * behindFg;
+
+        // Haunted window red bleed behind upper-left iron grates
+        float winHalo = exp(-length((uv - winUv) * vec2(IMG_ASPECT * 3.6, 4.2))) * uHorror * (0.35 + 0.55 * uAnomaly);
+        color += vec3(0.42, 0.015, 0.02) * winHalo * smoothstep(0.62, 0.32, depth);
+
+        // --- 8. Depth-Gated Subtle Floating Dust Motes ---
+        vec2 pGrid = uv * vec2(22.0, 12.0) + vec2(sin(uTime * 0.22) * 0.35, -uTime * 0.14);
+        vec2 cell = floor(pGrid);
+        vec2 local = fract(pGrid) - 0.5;
+        vec2 rnd = vec2(hash12(cell), hash12(cell + 41.3)) - 0.5;
+        float mote = smoothstep(0.055, 0.01, length(local - rnd * 0.6));
+        float moteVis = step(0.88, hash12(cell + 13.7));
+        float inBeam = exp(-length((uv - flashUv) * vec2(IMG_ASPECT, 1.0)) * 5.2) * uFlashIntensity;
+        color += uFlashColor * inBeam * mote * moteVis * 0.32;
+
+        // --- 9. Dreamcore Subtle Halation & Filmic ACES Tone Mapping ---
+        if (uDream > 0.02) {
+          float lumaH = dot(color, vec3(0.299, 0.587, 0.114));
+          color += color * smoothstep(0.45, 1.5, lumaH) * uDream * 0.32;
+        }
+
+        color = acesToneMap(color * 1.08);
+        color = pow(color, vec3(1.0 / 2.2));
+
+        // Filmic contrast S-curve for deep AAA blacks & punchy highlights
+        color = mix(color, color * color * (3.0 - 2.0 * color), 0.26);
+
+        // Corpse-cold shadow tint & crimson anomaly flash
+        float lumaPost = dot(color, vec3(0.299, 0.587, 0.114));
+        color = mix(color, vec3(lumaPost * 0.78, lumaPost * 0.90, lumaPost * 0.88), 0.18 * uHorror * (1.0 - lumaPost));
+
+        if (uAnomaly > 0.01) {
+          float pulseWave = sin(uv.y * 90.0 + uTime * 35.0) * 0.5 + 0.5;
+          vec3 dreadCol = vec3(pow(lumaPost, 0.78) * 1.4, lumaPost * 0.16, lumaPost * 0.20);
+          color = mix(color, dreadCol, uAnomaly * (0.55 + 0.22 * pulseWave));
+        }
+
+        // Subtle DV scanlines & fine photographic grain
+        float scan = sin(vUv.y * uResolution.y * 1.1) * 0.014 * (0.35 + uGlitch + uAnomaly * 0.7);
+        float grain = (hash12(vUv * uResolution + fract(uTime * 13.7) * 500.0) - 0.5) * (0.032 + uGlitch * 0.065 + uAnomaly * 0.09);
+        color += grain - scan;
+
+        if (glitchLine > 0.5 || uAnomaly > 0.45) {
+          color = mix(color, vec3(color.r * 1.3, color.g * 0.68, color.b * 1.05), 0.38);
+        }
+
+        // Cinematic Horror Vignette
+        float vigRadius = mix(1.08, 0.86, clamp(uHorror * 0.55 + uAnomaly * 0.25, 0.0, 1.0));
+        float vig = 1.0 - smoothstep(0.28, vigRadius, length((vUv - 0.5) * vec2(1.12, 1.22)));
+        color *= mix(0.12, 1.0, vig);
+
+        outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      }`;
+
+      // ============================================================
+      // 4. WEBGL2 ENGINE SETUP
+      // ============================================================
+      const canvas = document.getElementById("gl-canvas");
+      const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+
+      if (!gl) {
+        document.getElementById("loader-status").textContent = "ERROR: 浏览器不支持 WebGL2，请切换现代浏览器。";
+        return;
+      }
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          console.error("Shader compile error:", gl.getShaderInfoLog(s));
+        }
+        return s;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VERT_SRC));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FRAG_SRC));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error("Program link error:", gl.getProgramInfoLog(prog));
+      }
+      gl.useProgram(prog);
+
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+
+      // Uniform locations
+      const U = {};
+      [
+        "uAlbedo", "uNormal", "uDepth", "uRoughness", "uMetallic", "uOriginal",
+        "uResolution", "uMouse", "uTime", "uMode", "uSplitX",
+        "uFlashIntensity", "uFlashCone", "uFlashColor",
+        "uCrimsonIntensity", "uCrimsonColor",
+        "uLampIntensity", "uLampColor",
+        "uAmbientColor", "uFogDensity", "uFogColor", "uSkyTop", "uSkyHorizon",
+        "uParallax", "uDream", "uGlitch", "uFlickerOn", "uShadowsOn",
+        "uFitContain", "uPanX", "uHorror", "uAnomaly", "uShadowStrength"
+      ].forEach(name => { U[name] = gl.getUniformLocation(prog, name); });
+
+      // Load all 6 textures
+      const texNames = ["albedo", "normal", "depth", "roughness", "metallic", "original"];
+      const uniformSamplers = ["uAlbedo", "uNormal", "uDepth", "uRoughness", "uMetallic", "uOriginal"];
+      let loadedCount = 0;
+
+      function loadTexture(unit, key) {
+        return new Promise((resolve) => {
+          const tex = gl.createTexture();
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+
+          const img = new Image();
+          img.onload = () => {
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.uniform1i(U[uniformSamplers[unit]], unit);
+
+            loadedCount++;
+            const pct = Math.round((loadedCount / texNames.length) * 100);
+            document.getElementById("loader-fill").style.width = pct + "%";
+            document.getElementById("loader-status").textContent = `LOADING G-BUFFER TEXTURES (${loadedCount}/6)...`;
+            resolve();
+          };
+          img.src = TEXTURE_URLS[key];
+        });
+      }
+
+      // Resize handler
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.floor(window.innerWidth * dpr);
+        const h = Math.floor(window.innerHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // ============================================================
+      // 5. PROCEDURAL WEB AUDIO HORROR × DREAMCORE SOUNDSCAPE
+      // ============================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let chimeTimer = null;
+
+      function startAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.0001;
+          masterGain.connect(audioCtx.destination);
+
+          // 1. Deep Liminal Sub-Bass Drone (Detuned dual oscillators)
+          const drone1 = audioCtx.createOscillator();
+          const drone2 = audioCtx.createOscillator();
+          const droneFilter = audioCtx.createBiquadFilter();
+          const droneGain = audioCtx.createGain();
+          drone1.type = "sine";
+          drone2.type = "triangle";
+          drone1.frequency.value = 46.2;
+          drone2.frequency.value = 47.05;
+          droneFilter.type = "lowpass";
+          droneFilter.frequency.value = 135;
+          droneGain.gain.value = 0.28;
+          drone1.connect(droneFilter);
+          drone2.connect(droneFilter);
+          droneFilter.connect(droneGain);
+          droneGain.connect(masterGain);
+          drone1.start();
+          drone2.start();
+
+          // 2. Night Alley Wind (Filtered Noise)
+          const bufLen = audioCtx.sampleRate * 3;
+          const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+          const windSrc = audioCtx.createBufferSource();
+          windSrc.buffer = noiseBuf;
+          windSrc.loop = true;
+          const windFilter = audioCtx.createBiquadFilter();
+          windFilter.type = "bandpass";
+          windFilter.frequency.value = 340;
+          windFilter.Q.value = 2.8;
+          const windGain = audioCtx.createGain();
+          windGain.gain.value = 0.09;
+          windSrc.connect(windFilter);
+          windFilter.connect(windGain);
+          windGain.connect(masterGain);
+          windSrc.start();
+
+          // 3. 50Hz Fluorescent Streetlamp Buzz
+          const hum = audioCtx.createOscillator();
+          const humGain = audioCtx.createGain();
+          hum.type = "sawtooth";
+          hum.frequency.value = 100;
+          const humFilter = audioCtx.createBiquadFilter();
+          humFilter.type = "bandpass";
+          humFilter.frequency.value = 210;
+          humFilter.Q.value = 5.0;
+          humGain.gain.value = 0.025;
+          hum.connect(humFilter);
+          humFilter.connect(humGain);
+          humGain.connect(masterGain);
+          hum.start();
+
+          // 4. Occasional Eerie Chinese Pentatonic Metallic Chime (羽调式)
+          const notes = [293.66, 349.23, 392.00, 440.00, 523.25, 587.33];
+          function triggerChime() {
+            if (!state.audioOn || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sine";
+            const freq = notes[Math.floor(Math.random() * notes.length)];
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.985, now + 4.5);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.045, now + 0.08);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 5.0);
+          }
+          // 5. Slow Dread Heartbeat Sub-Thump
+          function triggerHeartbeat() {
+            if (!state.audioOn || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            [0, 0.24].forEach((offset, idx) => {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(idx === 0 ? 58 : 48, now + offset);
+              osc.frequency.exponentialRampToValueAtTime(26, now + offset + 0.18);
+              g.gain.setValueAtTime(0.0001, now + offset);
+              g.gain.linearRampToValueAtTime(idx === 0 ? 0.34 : 0.22, now + offset + 0.025);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
+              osc.connect(g);
+              g.connect(masterGain);
+              osc.start(now + offset);
+              osc.stop(now + offset + 0.24);
+            });
+          }
+          setInterval(() => {
+            if (state.audioOn && state.horror > 0.35) triggerHeartbeat();
+          }, 1650);
+
+          chimeTimer = setInterval(() => {
+            if (Math.random() < 0.72) triggerChime();
+          }, 4800);
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.linearRampToValueAtTime(0.75, audioCtx.currentTime + 0.8);
+      }
+
+      function playAnomalySting() {
+        if (!state.audioOn || !audioCtx || !masterGain) return;
+        const now = audioCtx.currentTime;
+        // Dissonant metallic screech + sub drop
+        const osc = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc2.type = "sine";
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.65);
+        osc2.frequency.setValueAtTime(65, now);
+        osc2.frequency.exponentialRampToValueAtTime(24, now + 0.8);
+        const flt = audioCtx.createBiquadFilter();
+        flt.type = "bandpass";
+        flt.frequency.value = 520;
+        flt.Q.value = 3.5;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.24, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        osc.connect(flt);
+        flt.connect(g);
+        osc2.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + 0.9);
+        osc2.stop(now + 0.9);
+      }
+
+      function stopAudio() {
+        if (audioCtx && masterGain) {
+          masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          masterGain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
+        }
+      }
+
+      // ============================================================
+      // 6. UI CONTROLS & INTERACTION
+      // ============================================================
+      const inspector = document.getElementById("inspector");
+      const btnInspector = document.getElementById("btn-inspector");
+      const btnCloseInspector = document.getElementById("btn-close-inspector");
+      const btnAudio = document.getElementById("btn-audio");
+      const btnDv = document.getElementById("btn-dv");
+      const btnMatrix = document.getElementById("btn-matrix");
+      const btnCloseMatrix = document.getElementById("btn-close-matrix");
+      const matrixModal = document.getElementById("matrix-modal");
+      const dvOverlay = document.getElementById("dv-overlay");
+      const splitDivider = document.getElementById("split-divider");
+      const splitKnob = document.getElementById("split-knob");
+      const hintToast = document.getElementById("hint-toast");
+
+      // Auto-collapse inspector on small viewports initially so scene shines
+      if (window.innerWidth < 900) {
+        inspector.classList.add("collapsed");
+        btnInspector.classList.remove("active");
+      }
+
+      function toggleInspector(forceState) {
+        const isCollapsed = forceState !== undefined ? !forceState : !inspector.classList.contains("collapsed");
+        inspector.classList.toggle("collapsed", isCollapsed);
+        btnInspector.classList.toggle("active", !isCollapsed);
+      }
+
+      btnInspector.addEventListener("click", () => toggleInspector());
+      btnCloseInspector.addEventListener("click", () => toggleInspector(false));
+
+      btnAudio.addEventListener("click", () => {
+        state.audioOn = !state.audioOn;
+        btnAudio.classList.toggle("active", state.audioOn);
+        document.getElementById("icon-audio-off").style.display = state.audioOn ? "none" : "block";
+        document.getElementById("icon-audio-on").style.display = state.audioOn ? "block" : "none";
+        document.getElementById("audio-label").textContent = state.audioOn ? "声场已开" : "开启声场";
+        if (state.audioOn) startAudio();
+        else stopAudio();
+      });
+
+      btnDv.addEventListener("click", () => {
+        state.dvVisible = !state.dvVisible;
+        btnDv.classList.toggle("active", state.dvVisible);
+        dvOverlay.classList.toggle("hidden", !state.dvVisible);
+      });
+
+      btnMatrix.addEventListener("click", () => {
+        const open = !matrixModal.classList.contains("open");
+        matrixModal.classList.toggle("open", open);
+        btnMatrix.classList.toggle("active", open);
+      });
+
+      btnCloseMatrix.addEventListener("click", () => {
+        matrixModal.classList.remove("open");
+        btnMatrix.classList.remove("active");
+      });
+
+      document.querySelectorAll("#matrix-modal img[data-tex]").forEach(img => {
+        const key = img.dataset.tex;
+        if (TEXTURE_URLS[key]) img.src = TEXTURE_URLS[key];
+      });
+      document.querySelectorAll(".matrix-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const targetMode = parseInt(item.dataset.jump, 10);
+          setMode(targetMode);
+          matrixModal.classList.remove("open");
+          btnMatrix.classList.remove("active");
+        });
+      });
+
+      // Bottom Dock Mode Switching
+      function setMode(m) {
+        state.mode = m;
+        document.querySelectorAll(".dock-btn").forEach(b => {
+          b.classList.toggle("active", parseInt(b.dataset.mode, 10) === m);
+        });
+        splitDivider.classList.toggle("active", m === 1);
+      }
+
+      document.querySelectorAll(".dock-btn").forEach(btn => {
+        btn.addEventListener("click", () => setMode(parseInt(btn.dataset.mode, 10)));
+      });
+
+      // Preset Switching
+      function syncSlidersToState() {
+        const bind = [
+          ["sl-flash", "val-flash", state.flashIntensity],
+          ["sl-cone", "val-cone", state.flashCone],
+          ["sl-crimson", "val-crimson", state.crimsonIntensity],
+          ["sl-lamp", "val-lamp", state.lampIntensity],
+          ["sl-fog", "val-fog", state.fogDensity],
+          ["sl-parallax", "val-parallax", state.parallax],
+          ["sl-dream", "val-dream", state.dream],
+          ["sl-glitch", "val-glitch", state.glitch],
+          ["sl-horror", "val-horror", state.horror]
+        ];
+        bind.forEach(([id, valId, v]) => {
+          document.getElementById(id).value = v;
+          document.getElementById(valId).textContent = Number(v).toFixed(2);
+        });
+        document.getElementById("sw-shadows").classList.toggle("on", state.shadows);
+        document.getElementById("sw-flicker").classList.toggle("on", state.flicker);
+        document.getElementById("dv-whisper").textContent = state.whisper;
+      }
+
+      document.querySelectorAll(".preset-card").forEach(card => {
+        card.addEventListener("click", () => {
+          const key = card.dataset.preset;
+          const p = PRESETS[key];
+          if (!p) return;
+          state.preset = key;
+          Object.assign(state, JSON.parse(JSON.stringify(p)));
+          document.querySelectorAll(".preset-card").forEach(c => c.classList.toggle("active", c === card));
+          syncSlidersToState();
+          if (state.mode > 1) setMode(0);
+        });
+      });
+
+      // Slider Listeners
+      function wireSlider(id, valId, prop) {
+        const el = document.getElementById(id);
+        const out = document.getElementById(valId);
+        el.addEventListener("input", () => {
+          const v = parseFloat(el.value);
+          state[prop] = v;
+          out.textContent = v.toFixed(2);
+        });
+      }
+      wireSlider("sl-flash", "val-flash", "flashIntensity");
+      wireSlider("sl-cone", "val-cone", "flashCone");
+      wireSlider("sl-crimson", "val-crimson", "crimsonIntensity");
+      wireSlider("sl-lamp", "val-lamp", "lampIntensity");
+      wireSlider("sl-fog", "val-fog", "fogDensity");
+      wireSlider("sl-parallax", "val-parallax", "parallax");
+      wireSlider("sl-dream", "val-dream", "dream");
+      wireSlider("sl-glitch", "val-glitch", "glitch");
+      wireSlider("sl-horror", "val-horror", "horror");
+      wireSlider("sl-shadow", "val-shadow", "shadowStrength");
+
+      // Paranormal Blackout Anomaly System
+      const paranormalCaption = document.getElementById("paranormal-caption");
+      const EERIE_LINES = [
+        "不 要 回 头",
+        "二 楼 窗 口 有 人",
+        "你 刚 才 照 到 什 么 了",
+        "2002 年 7 月 14 日 · 无 人 回 应",
+        "别 看 他 的 眼 镜",
+        "路 灯 灭 了"
+      ];
+
+      function triggerAnomaly() {
+        state.anomalyPulse = 1.0;
+        playAnomalySting();
+        paranormalCaption.textContent = EERIE_LINES[Math.floor(Math.random() * EERIE_LINES.length)];
+        paranormalCaption.classList.add("flash");
+        setTimeout(() => paranormalCaption.classList.remove("flash"), 520);
+      }
+
+      document.getElementById("btn-anomaly").addEventListener("click", () => {
+        if (window.innerWidth <= 768) toggleInspector(false);
+        triggerAnomaly();
+      });
+
+      // Occasional automatic eerie micro-anomaly when horror intensity is high
+      setInterval(() => {
+        if (state.mode === 0 && state.horror >= 0.7 && Math.random() < 0.38) {
+          triggerAnomaly();
+        }
+      }, 13000);
+
+      // Switches
+      document.getElementById("sw-shadows").addEventListener("click", (e) => {
+        state.shadows = !state.shadows;
+        e.currentTarget.classList.toggle("on", state.shadows);
+      });
+      document.getElementById("sw-flicker").addEventListener("click", (e) => {
+        state.flicker = !state.flicker;
+        e.currentTarget.classList.toggle("on", state.flicker);
+      });
+      const btnFit = document.getElementById("btn-fit");
+      const fitLabel = document.getElementById("fit-label");
+      const swFit = document.getElementById("sw-fit");
+
+      function updateFitUI() {
+        btnFit.classList.toggle("active", state.fitContain);
+        swFit.classList.toggle("on", state.fitContain);
+        fitLabel.textContent = state.fitContain ? "完整画面" : "沉浸铺满";
+      }
+      updateFitUI();
+
+      function toggleFitMode() {
+        state.fitContain = !state.fitContain;
+        updateFitUI();
+      }
+      btnFit.addEventListener("click", toggleFitMode);
+      swFit.addEventListener("click", toggleFitMode);
+
+      document.getElementById("sw-lock").addEventListener("click", (e) => {
+        state.lightLocked = !state.lightLocked;
+        e.currentTarget.classList.toggle("on", state.lightLocked);
+      });
+
+      // Transient Gesture Feedback Pill helper
+      const gesturePill = document.getElementById("gesture-pill");
+      let pillTimer = null;
+      function showGesturePill(msg) {
+        gesturePill.textContent = msg;
+        gesturePill.classList.add("show");
+        clearTimeout(pillTimer);
+        pillTimer = setTimeout(() => gesturePill.classList.remove("show"), 900);
+      }
+
+      // Mark manual fit override when user clicks fit toggle
+      btnFit.addEventListener("click", () => { state.manualFit = true; });
+      swFit.addEventListener("click", () => { state.manualFit = true; });
+
+      // Auto-adapt fit mode on phone rotation unless user manually overrode
+      window.addEventListener("resize", () => {
+        if (!state.manualFit) {
+          const isPortrait = window.innerHeight > window.innerWidth;
+          if (state.fitContain !== isPortrait) {
+            state.fitContain = isPortrait;
+            state.targetPanX = 0.0;
+            updateFitUI();
+          }
+        }
+      });
+
+      // Gyroscope 2.5D Depth Parallax for Mobile
+      const swGyro = document.getElementById("sw-gyro");
+      function onDeviceOrientation(e) {
+        if (!state.gyroOn) return;
+        const gamma = Math.max(-35, Math.min(35, e.gamma || 0)) / 35; // left-right tilt
+        const beta  = Math.max(-35, Math.min(35, (e.beta || 45) - 45)) / 35; // front-back tilt
+        state.gyroX = gamma * 0.32;
+        state.gyroY = beta * 0.25;
+      }
+      swGyro.addEventListener("click", async () => {
+        if (!state.gyroOn) {
+          try {
+            if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+              const res = await DeviceOrientationEvent.requestPermission();
+              if (res !== "granted") {
+                showGesturePill("未授予陀螺仪权限");
+                return;
+              }
+            }
+            window.addEventListener("deviceorientation", onDeviceOrientation);
+            state.gyroOn = true;
+            swGyro.classList.add("on");
+            showGesturePill("体感 2.5D 视差已开启");
+          } catch (_) {
+            showGesturePill("当前设备不支持陀螺仪");
+          }
+        } else {
+          state.gyroOn = false;
+          state.gyroX = 0;
+          state.gyroY = 0;
+          swGyro.classList.remove("on");
+          window.removeEventListener("deviceorientation", onDeviceOrientation);
+          showGesturePill("体感视差已关闭");
+        }
+      });
+
+      // Mobile Bottom-Sheet swipe-down to close
+      let sheetStartY = 0;
+      const inspHeader = document.getElementById("inspector-header");
+      const sheetHandle = document.getElementById("sheet-handle");
+      [inspHeader, sheetHandle].forEach(el => {
+        el.addEventListener("touchstart", (e) => {
+          sheetStartY = e.touches[0].clientY;
+        }, { passive: true });
+        el.addEventListener("touchend", (e) => {
+          const dy = e.changedTouches[0].clientY - sheetStartY;
+          if (dy > 42 && window.innerWidth <= 768) toggleInspector(false);
+        }, { passive: true });
+      });
+
+      // Unified Mouse + Mobile Touch Interaction Logic
+      let draggingSplit = false;
+      let activeTouchCount = 0;
+      let pointerDownPos = { x: 0, y: 0 };
+      let pointerMoved = false;
+      let lastTapTime = 0;
+      let pinchStartDist = 0;
+      let pinchStartCone = 0.42;
+
+      splitKnob.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        draggingSplit = true;
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        pointerMoved = false;
+        const nx = Math.max(0, Math.min(1, e.clientX / window.innerWidth));
+        const ny = Math.max(0, Math.min(1, e.clientY / window.innerHeight));
+
+        // On mobile split mode, allow grabbing anywhere within 32px of divider line
+        if (state.mode === 1 && Math.abs(nx - state.splitX) * window.innerWidth < 34) {
+          draggingSplit = true;
+          return;
+        }
+
+        // On touch, touching canvas immediately aims flashlight smoothly (and closes open mobile sheet)
+        if (e.pointerType === "touch") {
+          if (window.innerWidth <= 768 && !inspector.classList.contains("collapsed")) {
+            toggleInspector(false);
+          }
+          if (!state.lightLocked && activeTouchCount <= 1) {
+            state.targetMouseX = nx;
+            state.targetMouseY = ny;
+          }
+        }
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        if (draggingSplit) {
+          draggingSplit = false;
+          return;
+        }
+        // Distinguish quick tap vs drag on canvas
+        if (e.target === canvas && !pointerMoved) {
+          if (e.pointerType === "touch") {
+            const now = performance.now();
+            if (now - lastTapTime < 300) {
+              // Double-tap on mobile toggles clean cinema mode (hide/show all UI bars)
+              document.body.classList.toggle("cinema-clean");
+              showGesturePill(document.body.classList.contains("cinema-clean") ? "纯净全屏模式（双击恢复）" : "界面已恢复");
+              lastTapTime = 0;
+            } else {
+              lastTapTime = now;
+            }
+          } else if (state.mode === 0 || state.mode === 1) {
+            // Desktop mouse click locks/unlocks flashlight
+            state.lightLocked = !state.lightLocked;
+            document.getElementById("sw-lock").classList.toggle("on", state.lightLocked);
+            showGesturePill(state.lightLocked ? "手电光位已锁定" : "手电光位已解锁");
+          }
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 8) {
+          pointerMoved = true;
+        }
+        if (activeTouchCount >= 2) return; // Handled by pinch
+
+        const nx = Math.max(0, Math.min(1, e.clientX / window.innerWidth));
+        const ny = Math.max(0, Math.min(1, e.clientY / window.innerHeight));
+        if (draggingSplit && state.mode === 1) {
+          state.splitX = Math.max(0.05, Math.min(0.95, nx));
+          splitDivider.style.left = (state.splitX * 100) + "%";
+          return;
+        }
+        if (!state.lightLocked) {
+          state.targetMouseX = nx;
+          state.targetMouseY = ny;
+          // In portrait Cover mode, smoothly pan horizontally across the full 16:9 alley
+          if (!state.fitContain && window.innerHeight > window.innerWidth) {
+            state.targetPanX = (nx - 0.5) * 2.0;
+          } else {
+            state.targetPanX = 0.0;
+          }
+        }
+      });
+
+      // Two-finger pinch on mobile adjusts flashlight beam cone
+      canvas.addEventListener("touchstart", (e) => {
+        activeTouchCount = e.touches.length;
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchStartDist = Math.hypot(dx, dy);
+          pinchStartCone = state.flashCone;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const ratio = Math.hypot(dx, dy) / pinchStartDist;
+          state.flashCone = Math.max(0.15, Math.min(0.95, pinchStartCone * ratio));
+          document.getElementById("sl-cone").value = state.flashCone;
+          document.getElementById("val-cone").textContent = state.flashCone.toFixed(2);
+          showGesturePill(`手电光束 ${Math.round(state.flashCone * 100)}%`);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchend", (e) => {
+        activeTouchCount = e.touches.length;
+        if (activeTouchCount < 2) pinchStartDist = 0;
+      }, { passive: true });
+
+      // Update hint for touch devices
+      if (window.innerWidth <= 768) {
+        hintToast.textContent = "单指滑动控手电 · 双指捏合调光束 · 双击纯净全屏";
+      }
+
+      // Scroll wheel adjusts flashlight beam cone
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        state.flashCone = Math.max(0.15, Math.min(0.95, state.flashCone + e.deltaY * 0.0005));
+        document.getElementById("sl-cone").value = state.flashCone;
+        document.getElementById("val-cone").textContent = state.flashCone.toFixed(2);
+      }, { passive: false });
+
+      // Keyboard shortcut: H to toggle HUD
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "h" || e.key === "H") {
+          btnDv.click();
+        }
+      });
+
+      // Fade out hint after 6 seconds
+      setTimeout(() => hintToast.classList.add("fade"), 6500);
+
+      // ============================================================
+      // 7. DV CLOCK & RENDER LOOP
+      // ============================================================
+      let fakeSeconds = 19;
+      let fakeMinutes = 44;
+      setInterval(() => {
+        fakeSeconds++;
+        if (fakeSeconds >= 60) { fakeSeconds = 0; fakeMinutes = (fakeMinutes + 1) % 60; }
+        const s = String(fakeSeconds).padStart(2, "0");
+        const m = String(fakeMinutes).padStart(2, "0");
+        document.getElementById("dv-clock").textContent = `2002-07-14 02:${m}:${s}`;
+      }, 1000);
+
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsTimer = 0;
+
+      function render(now) {
+        const dt = Math.min((now - lastTime) * 0.001, 0.1);
+        lastTime = now;
+        const elapsed = now * 0.001;
+
+        fpsFrames++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+          const fps = Math.round(fpsFrames / fpsTimer);
+          document.getElementById("fps-readout").textContent = `${fps} FPS`;
+          fpsFrames = 0;
+          fpsTimer = 0;
+        }
+
+        // Smooth flashlight & parallax inertia
+        const lerp = 1.0 - Math.exp(-dt * 9.5);
+        state.mouseX += (state.targetMouseX - state.mouseX) * lerp;
+        state.mouseY += (state.targetMouseY - state.mouseY) * lerp;
+
+        gl.useProgram(prog);
+        gl.uniform2f(U.uResolution, canvas.width, canvas.height);
+        const mx = Math.max(0.02, Math.min(0.98, state.mouseX + state.gyroX));
+        const my = Math.max(0.02, Math.min(0.98, state.mouseY + state.gyroY));
+        gl.uniform2f(U.uMouse, mx, my);
+        gl.uniform1f(U.uTime, elapsed);
+        gl.uniform1i(U.uMode, state.mode);
+        gl.uniform1f(U.uSplitX, state.splitX);
+
+        gl.uniform1f(U.uFlashIntensity, state.flashIntensity);
+        gl.uniform1f(U.uFlashCone, state.flashCone);
+        gl.uniform3fv(U.uFlashColor, state.flashColor);
+
+        gl.uniform1f(U.uCrimsonIntensity, state.crimsonIntensity);
+        gl.uniform3fv(U.uCrimsonColor, state.crimsonColor);
+
+        gl.uniform1f(U.uLampIntensity, state.lampIntensity);
+        gl.uniform3fv(U.uLampColor, state.lampColor);
+
+        gl.uniform3fv(U.uAmbientColor, state.ambientColor);
+        gl.uniform1f(U.uFogDensity, state.fogDensity);
+        gl.uniform3fv(U.uFogColor, state.fogColor);
+        gl.uniform3fv(U.uSkyTop, state.skyColorTop);
+        gl.uniform3fv(U.uSkyHorizon, state.skyColorHorizon);
+
+        gl.uniform1f(U.uParallax, state.parallax);
+        gl.uniform1f(U.uDream, state.dream);
+        gl.uniform1f(U.uGlitch, state.glitch);
+        gl.uniform1f(U.uFlickerOn, state.flicker ? 1.0 : 0.0);
+        state.panX += (state.targetPanX - state.panX) * lerp;
+        gl.uniform1f(U.uShadowsOn, state.shadows ? 1.0 : 0.0);
+        gl.uniform1f(U.uFitContain, state.fitContain ? 1.0 : 0.0);
+        state.anomalyPulse = Math.max(0.0, state.anomalyPulse - dt * 1.45);
+        gl.uniform1f(U.uPanX, state.panX);
+        gl.uniform1f(U.uHorror, state.horror);
+        gl.uniform1f(U.uAnomaly, state.anomalyPulse);
+        gl.uniform1f(U.uShadowStrength, state.shadowStrength);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        requestAnimationFrame(render);
+      }
+
+      Promise.all(texNames.map((k, idx) => loadTexture(idx, k))).then(() => {
+        syncSlidersToState();
+        document.getElementById("loader").classList.add("done");
+        requestAnimationFrame(render);
+      });
+    })();
+  </script>
+</body>
+</html>
